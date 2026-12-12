@@ -1,7 +1,7 @@
 From 2a2c24165bc2c6812506fc8392d3b3f8c6925706 Mon Sep 17 00:00:00 2001
 From: Daniel Zhang <danielzhang130@gmail.com>
 Date: Wed, 3 Jan 2024 16:23:50 -0500
-Subject: [PATCH 1/2] add force option in run-as
+Subject: [PATCH 1/3] add force option in run-as
 
 Change-Id: I9f929e85fed6414e474cc312b09ad709c20ab105
 Signed-off-by: Daniel Zhang <danielzhang130@gmail.com>
@@ -67,7 +67,7 @@ index 32057b4..6a80653 100644
 From 3a20585823047dbabdcaf453c8c4327a795711f8 Mon Sep 17 00:00:00 2001
 From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
 Date: Sat, 13 Jan 2024 21:14:48 +0200
-Subject: [PATCH 2/2] add auto-reboot implementation
+Subject: [PATCH 2/3] add auto-reboot implementation
 
 ---
  init/property_service.cpp | 93 +++++++++++++++++++++++++++++++++++++++
@@ -191,6 +191,69 @@ index b355f3a..1571f85 100644
      while (true) {
          auto epoll_result = epoll.Wait(std::nullopt);
          if (!epoll_result.ok()) {
+-- 
+2.34.1
+
+
+From ec0ef36335e7cb7059c193a777a0f15259a20103 Mon Sep 17 00:00:00 2001
+From: Daniel Zhang <danielzhang130@gmail.com>
+Date: Sat, 12 Dec 2026 12:25:16 -0500
+Subject: [PATCH 3/3] Make blkio and freezer cgroups optional
+
+This patch targets kernel 4.9
+
+This unblocks creation of other cgroups. A16 r3 made non-optional cgroup
+creation errors fatal and stops other cgroups from being created.
+
+Also updated flags for cpuset cgroup.
+
+This resolves leaked app_zygote zombie processes from chromium based
+browsers.
+
+Test: mount | grep cgroup
+Change-Id: I87b3a523993ac9524a7d364ec4c9a187eacf1e52
+---
+ libprocessgroup/profiles/cgroups.json      | 6 ++++--
+ libprocessgroup/setup/cgroup_map_write.cpp | 2 +-
+ 2 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/libprocessgroup/profiles/cgroups.json b/libprocessgroup/profiles/cgroups.json
+index e9345a5..8eb20b8 100644
+--- a/libprocessgroup/profiles/cgroups.json
++++ b/libprocessgroup/profiles/cgroups.json
+@@ -5,7 +5,8 @@
+       "Path": "/dev/blkio",
+       "Mode": "0775",
+       "UID": "system",
+-      "GID": "system"
++      "GID": "system",
++      "Optional": true
+     },
+     {
+       "Controller": "cpu",
+@@ -30,7 +31,8 @@
+     "Controllers": [
+       {
+         "Controller": "freezer",
+-        "Path": "."
++        "Path": ".",
++        "Optional": true
+       },
+       {
+         "Controller": "memory",
+diff --git a/libprocessgroup/setup/cgroup_map_write.cpp b/libprocessgroup/setup/cgroup_map_write.cpp
+index 899b4e9..de18fa7 100644
+--- a/libprocessgroup/setup/cgroup_map_write.cpp
++++ b/libprocessgroup/setup/cgroup_map_write.cpp
+@@ -197,7 +197,7 @@ static bool MountV1CgroupController(const CgroupDescriptor& descriptor) {
+         //                                       /dev/cpuset/cpuset.cpus.
+         // cpuset_v2_mode is required to restore the original cpu mask after a cpu is offlined, and
+         // then onlined in cgroup v1.
+-        options += ",noprefix,cpuset_v2_mode";
++        options += ",noprefix,cpuset";
+     }
+ 
+     if (mount("none", controller->path(), "cgroup", MS_NODEV | MS_NOEXEC | MS_NOSUID,
 -- 
 2.34.1
 
